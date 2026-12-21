@@ -4,7 +4,7 @@ VST3-Plugin für FL Studio, das deine installierten Audio-Plugins erfasst und de
 
 ## Download & Installation
 
-1. Lade unter [**Releases**](https://github.com/pocketdigits/plugin-value-manager/releases/latest) die Datei `Plugin-Value-Manager-v1.0.0-Windows.zip` herunter und entpacke sie.
+1. Lade unter [**Releases**](https://github.com/pocketdigits/plugin-value-manager/releases/latest) die Datei `Plugin-Value-Manager-v…-Windows.zip` herunter und entpacke sie.
 2. **Als Plugin in FL Studio:** Kopiere den Ordner `Plugin Value Manager.vst3` nach `C:\Program Files\Common Files\VST3\`. Scanne danach in FL Studio die Plugins neu (*Options → Manage plugins → Find plugins*) und lege „Plugin Value Manager“ auf einen freien Mixer-Slot. Das Audiosignal wird unverändert durchgereicht.
 3. **Ohne FL Studio:** Starte einfach `Plugin Value Manager.exe`.
 

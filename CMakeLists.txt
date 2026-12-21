@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(PluginValueManager VERSION 1.0.0 LANGUAGES C CXX)
+project(PluginValueManager VERSION 1.0.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,7 +13,7 @@ FetchContent_Declare(juce
 FetchContent_MakeAvailable(juce)
 
 juce_add_plugin(PluginValueManager
-    COMPANY_NAME                "PVM Audio"
+    COMPANY_NAME                "pocketdigits"
     PRODUCT_NAME                "Plugin Value Manager"
     PLUGIN_MANUFACTURER_CODE    Pvma
     PLUGIN_CODE                 Pvm1
