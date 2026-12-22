@@ -9,9 +9,9 @@
 namespace pvm
 {
 
-/** Fragt hoechstens einmal am Tag bei GitHub nach der neuesten Version.
-    Es wird nur die oeffentliche Release-Seite gelesen, es werden keine Nutzerdaten gesendet
-    und nichts automatisch heruntergeladen oder installiert.
+/** Fragt hoechstens einmal am Tag bei GitHub nach der neuesten Version und der aktuellen Preisdatei.
+    Es werden nur oeffentliche Dateien gelesen, es werden keine Nutzerdaten gesendet
+    und keine Programme heruntergeladen oder installiert.
 
     Alle oeffentlichen Methoden nur vom Message-Thread aufrufen. */
 class UpdateChecker : public juce::ChangeBroadcaster,
@@ -26,6 +26,9 @@ public:
 
     void checkIfDue();   ///< beim Oeffnen des Plugins, beachtet Einstellung und Tagesabstand
     void checkNow();     ///< Klick auf "Jetzt pruefen"
+
+    /** Wird auf dem Message-Thread mit dem Inhalt der heruntergeladenen Preisdatei aufgerufen. */
+    std::function<void (const juce::String& json)> onPricesDownloaded;
 
     State getState() const noexcept { return state; }
     bool isUpdateAvailable() const;
@@ -43,6 +46,7 @@ public:
 
 private:
     void run() override;
+    juce::String download (const juce::String& url, int maxBytes);   ///< leer bei Fehler oder Abbruch
     void handleAsyncUpdate() override;
 
     Settings& settings;
@@ -52,6 +56,7 @@ private:
     juce::CriticalSection lock;
     std::shared_ptr<juce::WebInputStream> stream;
     juce::String result;   ///< leer = fehlgeschlagen
+    juce::String prices;   ///< heruntergeladene Preisdatei, leer = fehlgeschlagen
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (UpdateChecker)
 };

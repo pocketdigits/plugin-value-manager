@@ -53,6 +53,7 @@ public:
     void saveSettings() { ledger.save(); }
     UpdateChecker& getUpdates() noexcept { return updates; }
     void reloadDatabase();
+    bool usesOnlinePrices() const noexcept { return onlinePrices; }
     juce::File getDataFolder() const;
     juce::File getUserDatabaseFile() const;
     juce::File ensureUserDatabaseFile() const;
@@ -75,6 +76,9 @@ private:
     void setIdleStatus();
 
     UserLedger ledger;
+    void applyDownloadedPrices (const juce::String& json);
+    juce::int64 priceRevision = 0;
+    bool onlinePrices = false;
     UpdateChecker updates { ledger.settings, [this] { ledger.save(); } };
     PriceDatabase database;
 

@@ -22,8 +22,8 @@ SettingsPage::SettingsPage (CollectionModel& m, Overlay& o) : model (m), overlay
     pathHelpButton.onClick = [this] { showPathHelp(); };
     addAndMakeVisible (pathHelpButton);
 
-    updateToggle.setButtonText (T ("Einmal täglich nach Updates suchen"));
-    updateToggle.setTooltip (T ("Fragt bei GitHub nur nach der neuesten Versionsnummer. Es werden keine Daten über dich oder deine Plugins gesendet."));
+    updateToggle.setButtonText (T ("Einmal täglich nach Updates und neuen Preisen suchen"));
+    updateToggle.setTooltip (T ("Lädt von GitHub nur die neueste Versionsnummer und die aktuelle Preisliste. Es werden keine Daten über dich oder deine Plugins gesendet."));
     updateToggle.onClick = [this]
     {
         model.getSettings().checkForUpdates = updateToggle.getToggleState();
@@ -172,6 +172,7 @@ void SettingsPage::refresh()
     const auto& db = model.getDatabase();
     dbInfoLabel.setText (T ("Preisdatenbank: ") + juce::String ((int) db.getProducts().size()) + T (" Produkte")
                              + (db.getUpdatedLabel().isNotEmpty() ? T (" · Stand ") + db.getUpdatedLabel() : juce::String())
+                             + (model.usesOnlinePrices() ? T (" · online aktualisiert") : juce::String())
                              + T ("\nDatenbankpreise sind Richtwerte (reguläre Preise ohne Rabatt) und können veraltet sein. "
                                   "Eigene Werte in der eigenen Preisdatenbank oder direkt in der Liste haben Vorrang.\n"
                                   "Gespeichert in: ") + model.getDataFolder().getFullPathName(),

@@ -96,7 +96,7 @@ Fruity- und andere in FL Studio enthaltene Plugins werden automatisch erkannt un
 
 ### Updates
 
-Ab Version 1.1.0 fragt das Plugin beim Öffnen höchstens einmal am Tag bei GitHub nach der neuesten Versionsnummer und zeigt bei einem Update einen Hinweis mit Download-Link. Es sendet keine Daten über dich oder deine Plugins und installiert nichts selbst. Abschalten kannst du das unter *Einstellungen → Updates*. Die Versionen 1.0.0 und 1.0.1 haben diese Funktion noch nicht.
+Ab Version 1.1.0 fragt das Plugin beim Öffnen höchstens einmal am Tag bei GitHub nach der neuesten Versionsnummer und zeigt bei einem Update einen Hinweis mit Download-Link. Ab Version 1.3.0 lädt es dabei auch die aktuelle Preisliste, neue Preise kommen also ohne Neuinstallation an. Es sendet keine Daten über dich oder deine Plugins und installiert nichts selbst. Abschalten kannst du das unter *Einstellungen → Updates*. Die Versionen 1.0.0 und 1.0.1 haben diese Funktion noch nicht.
 
 ### CSV-Import von Kaufbelegen
 
@@ -114,19 +114,24 @@ Mehrere Belege zum selben Plugin (z. B. Upgrades) werden addiert.
 
 *Einstellungen → Eigene Preisdatenbank öffnen* legt `%APPDATA%\PluginValueManager\prices-user.json` an. Einträge mit derselben `id` wie in der mitgelieferten Datenbank ersetzen diese. Neue Einträge kommen dazu.
 
+### Preisliste für alle erweitern
+
+Die gemeinsame Preisliste ist [`Resources/prices.json`](Resources/prices.json). Wer sie auf dem Branch `main` ändert, muss die Zahl bei `revision` erhöhen. Erst dann übernehmen die installierten Plugins die neue Liste, spätestens nach etwa einem Tag. Fehlende Plugins oder falsche Preise bitte als [Issue](https://github.com/pocketdigits/plugin-value-manager/issues) melden.
+
 ## Gespeicherte Daten
 
 Alle Daten liegen in `%APPDATA%\PluginValueManager\` und gelten unabhängig vom FL-Projekt:
 
 - `user-data.json`: Kaufpreise, Status, Zuordnungen, Einstellungen
 - `scan-cache.json`: letztes Scan-Ergebnis (wird beim Öffnen sofort angezeigt)
+- `prices-online.json`: zuletzt heruntergeladene Preisliste
 - `prices-user.json`: eigene Preisdatenbank
 
 ## Grenzen
 
 - Die mitgelieferten Preise sind **Richtwerte**. Einträge mit `confidence: low` sind nicht verifiziert und in der Liste mit „≈“ markiert. Preise ändern sich, bitte für wichtige Plugins selbst prüfen.
 - Shell-Plugins (z. B. Waves WaveShell) und Bundles werden nicht in Einzelprodukte aufgelöst. Nicht benötigte Einträge kannst du ausblenden.
-- Die Datenbank enthält 284 Produkte. Viele kleinere Hersteller fehlen noch. Ihre Plugins erscheinen als „nicht zugeordnet“ und lassen sich über die eigene Preisdatenbank ergänzen.
+- Die Datenbank enthält 332 Produkte. Viele kleinere Hersteller fehlen noch. Ihre Plugins erscheinen als „nicht zugeordnet“ und lassen sich über die eigene Preisdatenbank ergänzen.
 
 ## Lizenz
 

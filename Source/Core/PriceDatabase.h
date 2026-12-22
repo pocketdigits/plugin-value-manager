@@ -32,6 +32,10 @@ public:
 
     juce::String getUpdatedLabel() const { return updated; }
 
+    /** Laufende Nummer der Preisdatei. 0, wenn die Datei unbrauchbar oder unplausibel ist
+        (kein JSON, fremdes Format, zu wenige Produkte, unsinnige Preise). */
+    static juce::int64 validRevision (const juce::String& json);
+
 private:
     float scoreFor (size_t index, const juce::String& qName, const juce::String& qStripped, const juce::String& qVendor) const;
     void rebuildKeys (size_t index);

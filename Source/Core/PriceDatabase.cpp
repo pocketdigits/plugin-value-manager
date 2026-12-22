@@ -89,6 +89,32 @@ bool PriceDatabase::loadFromJson (const juce::String& json, bool replaceExisting
     return true;
 }
 
+juce::int64 PriceDatabase::validRevision (const juce::String& json)
+{
+    const auto root = juce::JSON::parse (text::sanitiseJson (json));
+    if (! root.isObject() || (int) root.getProperty ("version", 0) != 1)
+        return 0;
+
+    const auto* list = root.getProperty ("products", {}).getArray();
+    if (list == nullptr || list->size() < 100 || list->size() > 50000)
+        return 0;
+
+    for (auto& v : *list)
+    {
+        if (v.getProperty ("id", {}).toString().isEmpty() || v.getProperty ("name", {}).toString().isEmpty())
+            return 0;
+
+        for (auto key : { "current", "original" })
+        {
+            const auto price = (double) v.getProperty (key, 0.0);
+            if (! (price >= 0.0 && price <= 20000.0))
+                return 0;
+        }
+    }
+
+    return (juce::int64) root.getProperty ("revision", 0);
+}
+
 int PriceDatabase::indexOf (const juce::String& id) const
 {
     for (size_t i = 0; i < products.size(); ++i)

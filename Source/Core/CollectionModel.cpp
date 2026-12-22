@@ -93,6 +93,7 @@ CollectionModel::CollectionModel()
 {
     ledger.load();
     setLanguage (languageFromSetting (ledger.settings.language));
+    updates.onPricesDownloaded = [this] (const juce::String& json) { applyDownloadedPrices (json); };
     reloadDatabase();   // ruft rebuild() auf
     loadCache();
 }
@@ -250,7 +251,25 @@ void CollectionModel::reloadDatabase()
     database.clear();
     juce::String error;
 
-    database.loadFromJson (juce::String::fromUTF8 (BinaryData::prices_json, BinaryData::prices_jsonSize), false, error);
+    // Mitgelieferte Preise oder die zuletzt heruntergeladenen, je nachdem was neuer ist
+    auto prices = juce::String::fromUTF8 (BinaryData::prices_json, BinaryData::prices_jsonSize);
+    priceRevision = PriceDatabase::validRevision (prices);
+    onlinePrices = false;
+
+    const auto onlineFile = dataFolder().getChildFile ("prices-online.json");
+    if (onlineFile.existsAsFile())
+    {
+        const auto online = onlineFile.loadFileAsString();
+        const auto revision = PriceDatabase::validRevision (online);
+        if (revision > priceRevision)
+        {
+            prices = online;
+            priceRevision = revision;
+            onlinePrices = true;
+        }
+    }
+
+    database.loadFromJson (prices, false, error);
 
     auto userFile = getUserDatabaseFile();
     if (userFile.existsAsFile())
@@ -261,6 +280,17 @@ void CollectionModel::reloadDatabase()
 
     rebuild();
     sendChangeMessage();
+}
+
+void CollectionModel::applyDownloadedPrices (const juce::String& json)
+{
+    if (PriceDatabase::validRevision (json) <= priceRevision)
+        return;   // unbrauchbar oder nicht neuer
+
+    const auto file = dataFolder().getChildFile ("prices-online.json");
+    file.getParentDirectory().createDirectory();
+    if (file.replaceWithText (json))
+        reloadDatabase();
 }
 
 void CollectionModel::settingsChanged()

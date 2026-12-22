@@ -7,6 +7,7 @@ namespace
 {
     const char* const releaseApi  = "https://api.github.com/repos/pocketdigits/plugin-value-manager/releases/latest";
     const char* const releasePage = "https://github.com/pocketdigits/plugin-value-manager/releases/latest";
+    const char* const pricesFile  = "https://raw.githubusercontent.com/pocketdigits/plugin-value-manager/main/Resources/prices.json";
     constexpr juce::int64 checkIntervalMs = 24 * 60 * 60 * 1000;
 }
 
@@ -100,44 +101,70 @@ void UpdateChecker::checkNow()
     startThread (juce::Thread::Priority::low);
 }
 
-void UpdateChecker::run()
+juce::String UpdateChecker::download (const juce::String& url, int maxBytes)
 {
-    auto s = std::make_shared<juce::WebInputStream> (juce::URL (releaseApi), false);
-    s->withExtraHeaders ("User-Agent: PluginValueManager\r\nAccept: application/vnd.github+json");
+    auto s = std::make_shared<juce::WebInputStream> (juce::URL (url), false);
+    s->withExtraHeaders ("User-Agent: PluginValueManager");
     s->withConnectionTimeout (6000);
 
     {
         const juce::ScopedLock sl (lock);
         if (threadShouldExit())
-            return;
+            return {};
         stream = s;
     }
 
-    juce::String version;
-    if (s->connect (nullptr) && s->getStatusCode() == 200)
+    juce::MemoryOutputStream body;
+    bool ok = s->connect (nullptr) && s->getStatusCode() == 200;
+
+    if (ok)
     {
-        juce::MemoryOutputStream body;
-        body.writeFromInputStream (*s, 512 * 1024);
-        version = cleanVersion (juce::JSON::parse (body.toUTF8()).getProperty ("tag_name", {}).toString());
+        body.writeFromInputStream (*s, maxBytes + 1);
+        ok = ! s->isError() && (int) body.getDataSize() <= maxBytes;
     }
 
     {
         const juce::ScopedLock sl (lock);
         stream.reset();
-        result = version;
     }
 
-    if (! threadShouldExit())
-        triggerAsyncUpdate();
+    return ok && ! threadShouldExit() ? body.toUTF8() : juce::String();
+}
+
+void UpdateChecker::run()
+{
+    const auto release = download (releaseApi, 512 * 1024);
+    const auto version = cleanVersion (juce::JSON::parse (release).getProperty ("tag_name", {}).toString());
+
+    juce::String pricesUrl (pricesFile);
+    if (juce::JUCEApplicationBase::isStandaloneApp())   // nur zum Testen in der Standalone-Version
+        pricesUrl = juce::SystemStats::getEnvironmentVariable ("PVM_TEST_PRICES_URL", pricesUrl);
+
+    const auto json = download (pricesUrl, 8 * 1024 * 1024);
+
+    if (threadShouldExit())
+        return;
+
+    {
+        const juce::ScopedLock sl (lock);
+        result = version;
+        prices = json;
+    }
+
+    triggerAsyncUpdate();
 }
 
 void UpdateChecker::handleAsyncUpdate()
 {
-    juce::String version;
+    juce::String version, json;
     {
         const juce::ScopedLock sl (lock);
         version = result;
+        std::swap (json, prices);
     }
+
+    if (json.isNotEmpty() && onPricesDownloaded != nullptr)
+        onPricesDownloaded (json);
 
     state = version.isNotEmpty() ? State::done : State::failed;
 
