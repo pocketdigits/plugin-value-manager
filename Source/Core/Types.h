@@ -6,7 +6,7 @@
 namespace pvm
 {
 
-enum class Format { VST2, VST3, CLAP };
+enum class Format { VST2, VST3, CLAP, Native };   // Native = in FL Studio enthalten
 enum class Kind { Unknown, Instrument, Effect };
 enum class Ownership { Unknown = 0, Purchased, Bundle, Free, Trial };
 
@@ -17,6 +17,7 @@ inline juce::String formatName (Format f)
         case Format::VST2: return "VST2";
         case Format::VST3: return "VST3";
         case Format::CLAP: return "CLAP";
+        case Format::Native: return "FL";
     }
     return {};
 }
@@ -25,6 +26,7 @@ inline Format formatFromName (const juce::String& s)
 {
     if (s.equalsIgnoreCase ("VST3")) return Format::VST3;
     if (s.equalsIgnoreCase ("CLAP")) return Format::CLAP;
+    if (s.equalsIgnoreCase ("FL"))   return Format::Native;
     return Format::VST2;
 }
 
@@ -217,6 +219,7 @@ struct CollectionItem
     bool freeware = false;
     bool lowConfidencePrice = false;
     bool confirmOwnership = false;
+    bool flNative = false;            ///< gehoert zu FL Studio, hat keinen eigenen Preis
 
     UserRecord user;
 
@@ -232,6 +235,12 @@ struct CollectionItem
     {
         const auto o = effectiveOwnership();
         return confirmOwnership && (o == Ownership::Unknown || o == Ownership::Trial);
+    }
+
+    /** FL-eigenes Plugin ohne selbst eingetragenen Preis: wird angezeigt, aber nirgends mitgezaehlt. */
+    bool includedInFl() const
+    {
+        return flNative && currentPrice < 0 && listPrice < 0 && user.purchasePrice < 0;
     }
 
     juce::String formatsString() const

@@ -54,7 +54,7 @@ private:
     juce::TextButton importButton, exportButton, openUserDbButton, reloadDbButton, openDataFolderButton;
     juce::Label dbInfoLabel;
 
-    juce::ToggleButton updateToggle;
+    juce::ToggleButton updateToggle, showFlToggle;
     juce::TextButton updateButton;
     juce::Label updateInfoLabel;
 

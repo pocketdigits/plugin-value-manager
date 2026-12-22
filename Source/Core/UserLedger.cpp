@@ -30,6 +30,7 @@ void UserLedger::load()
         settings.usdToEur         = (double) s.getProperty ("usdToEur", 0.90);
         settings.gbpToEur         = (double) s.getProperty ("gbpToEur", 1.17);
         settings.language         = s.getProperty ("language", "auto").toString();
+        settings.showFlPlugins    = (bool) s.getProperty ("showFlPlugins", false);
         settings.checkForUpdates  = (bool) s.getProperty ("checkForUpdates", true);
         settings.lastUpdateCheck  = (juce::int64) s.getProperty ("lastUpdateCheck", 0);
         settings.latestVersion    = s.getProperty ("latestVersion", {}).toString();
@@ -57,6 +58,7 @@ bool UserLedger::save() const
     s->setProperty ("usdToEur", settings.usdToEur);
     s->setProperty ("gbpToEur", settings.gbpToEur);
     s->setProperty ("language", settings.language);
+    s->setProperty ("showFlPlugins", settings.showFlPlugins);
     s->setProperty ("checkForUpdates", settings.checkForUpdates);
     s->setProperty ("lastUpdateCheck", settings.lastUpdateCheck);
     s->setProperty ("latestVersion", settings.latestVersion);

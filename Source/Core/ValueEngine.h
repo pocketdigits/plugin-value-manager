@@ -21,6 +21,7 @@ struct Summary
     int matched = 0, withPrice = 0, withPurchase = 0, purchased = 0, freeCount = 0;
     int unconfirmed = 0;            ///< installiert, Besitz noch nicht bestaetigt (zaehlt nicht mit)
     double unconfirmedValue = 0.0;
+    int flNative = 0;               ///< in FL Studio enthaltene Plugins (zaehlen nirgends mit)
 
     std::vector<std::pair<juce::String, double>> byVendor, byCategory;
 };

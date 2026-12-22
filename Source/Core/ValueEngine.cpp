@@ -18,6 +18,12 @@ Summary ValueEngine::compute (const std::vector<CollectionItem>& items)
             continue;
         }
 
+        if (item.includedInFl())
+        {
+            ++s.flNative;
+            continue;
+        }
+
         ++s.products;
         s.installations += item.binaries.size();
 

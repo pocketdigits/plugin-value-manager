@@ -52,6 +52,15 @@ SettingsPage::SettingsPage (CollectionModel& m, Overlay& o) : model (m), overlay
     };
     addAndMakeVisible (useFlToggle);
 
+    showFlToggle.setButtonText (T ("FL Studios eigene Plugins anzeigen"));
+    showFlToggle.setTooltip (T ("Fruity- und andere in FL Studio enthaltene Plugins werden automatisch erkannt. Sie haben keinen eigenen Preis und zählen nicht zum Sammlungswert."));
+    showFlToggle.onClick = [this]
+    {
+        model.getSettings().showFlPlugins = showFlToggle.getToggleState();
+        model.settingsChanged();
+    };
+    addAndMakeVisible (showFlToggle);
+
     flPathLabel.setFont (font (12.5f));
     flPathLabel.setColour (juce::Label::textColourId, colours::textDim);
     addAndMakeVisible (flPathLabel);
@@ -146,6 +155,7 @@ void SettingsPage::refresh()
     folderList.repaint();
 
     useFlToggle.setToggleState (s.useFlDatabase, juce::dontSendNotification);
+    showFlToggle.setToggleState (s.showFlPlugins, juce::dontSendNotification);
     languageBox.setSelectedId (s.language == "de" ? 2 : (s.language == "en" ? 3 : 1), juce::dontSendNotification);
 
     const auto flFolder = model.getFlDatabaseFolder();
@@ -197,6 +207,7 @@ void SettingsPage::showPathHelp()
            "3.  Klicke dort auf „Find installed plugins“ und warte, bis der Scan fertig ist.\n"
            "4.  Klicke hier im Plugin oben rechts auf „Neu scannen“.\n\n"
            "Immer noch nicht da? Dann klicke auf „Ordner hinzufügen“ und wähle den Ordner, in dem die .dll-, .vst3- oder .clap-Datei liegt. Danach „Neu scannen“.\n\n"
+           "Nicht nötig sind der Programmordner von FL Studio und ganz „C:\\Program Files“: FLs eigene Plugins werden automatisch erkannt.\n\n"
            "Steht ein Plugin in der Liste, hat aber keinen Preis, liegt das nicht am Pfad: Dann fehlt es in der Preisdatenbank. "
            "Trage den Preis per Doppelklick in der Spalte „Neupreis“ ein."));
 }
@@ -417,11 +428,12 @@ void SettingsPage::resized()
     languageLabel.setBounds (langRow.removeFromLeft (90));
     languageBox.setBounds (langRow.removeFromLeft (juce::jmin (260, langRow.getWidth())));
     s.removeFromTop (8);
-    useFlToggle.setBounds (s.removeFromTop (44));
+    useFlToggle.setBounds (s.removeFromTop (34));
     auto flRow = s.removeFromTop (30);
     flFolderButton.setBounds (flRow.removeFromRight (120));
     flPathLabel.setBounds (flRow.withTrimmedRight (8));
-    s.removeFromTop (14);
+    showFlToggle.setBounds (s.removeFromTop (34));
+    s.removeFromTop (6);
 
     auto usdRow = s.removeFromTop (34);
     usdLabel.setBounds (usdRow.removeFromLeft (90));

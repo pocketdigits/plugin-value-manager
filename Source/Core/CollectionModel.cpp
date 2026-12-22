@@ -203,7 +203,7 @@ void CollectionModel::handleAsyncUpdate()
         scanning = false;
         rebuild();
         saveCache();
-        setStatus (trf ("%1 Produkte aus %2 Installationen erkannt", { juce::String ((int) items.size()), juce::String ((int) binaries.size()) }));
+        setStatus (trf ("%1 Produkte aus %2 Installationen erkannt", { juce::String (summary.products), juce::String (summary.installations) }));
         sendChangeMessage();
     }
 }
@@ -345,7 +345,15 @@ void CollectionModel::rebuild()
 
     for (auto& b : binaries)
     {
-        const auto base = baseKeyFor (b);
+        if (PluginScanner::isHelperFile (b))
+            continue;   // auch aus aelteren Scans entfernen
+
+        const bool native = PluginScanner::belongsToFlStudio (b);
+        if (native && ! ledger.settings.showFlPlugins)
+            continue;
+
+        // eigener Schluesselbereich, damit z. B. ein FL-Plugin nicht mit einem gleichnamigen Fremd-Plugin verschmilzt
+        const auto base = native ? "fl:" + text::normalise (b.name) : baseKeyFor (b);
         const auto assigned = ledger.getAssignment (base);
 
         int productIndex = -1;
@@ -357,7 +365,7 @@ void CollectionModel::rebuild()
             confidence = 1.0f;
         }
 
-        if (productIndex < 0 && assigned != "-")
+        if (productIndex < 0 && assigned != "-" && ! native)
         {
             auto m = database.findBest (b.name, b.vendor);
             if (m.score >= PriceDatabase::acceptThreshold)
@@ -376,6 +384,7 @@ void CollectionModel::rebuild()
             item.key = key;
             item.productIndex = productIndex;
             item.matchConfidence = confidence;
+            item.flNative = native && productIndex < 0;
 
             if (productIndex >= 0)
             {

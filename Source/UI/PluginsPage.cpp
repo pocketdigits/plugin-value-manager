@@ -234,7 +234,7 @@ void PluginsPage::rebuildRows()
         {
             case filterInstruments: keep = it.kind == Kind::Instrument; break;
             case filterEffects:     keep = it.kind == Kind::Effect; break;
-            case filterUnmatched:   keep = it.productIndex < 0; break;
+            case filterUnmatched:   keep = it.productIndex < 0 && ! it.flNative; break;
             case filterNoPurchase:  keep = it.user.purchasePrice < 0 && own != Ownership::Free; break;
             case filterUnconfirmed: keep = it.awaitingConfirmation(); break;
             case filterFree:        keep = own == Ownership::Free; break;
@@ -466,6 +466,9 @@ juce::String PluginsPage::getCellTooltip (int row, int columnId)
         tip << "\n" << item->binaries.size() << T (" Installation(en), Doppelklick zeigt Details");
         return tip;
     }
+
+    if ((columnId == colCurrent || columnId == colList) && item->includedInFl())
+        return T ("In FL Studio enthalten, deshalb kein eigener Preis. Zählt nicht zum Sammlungswert.");
 
     if ((columnId == colCurrent || columnId == colList) && item->awaitingConfirmation())
         return T ("Zählt noch nicht zum Sammlungswert: Der Installer dieses Herstellers bringt alle Plugins mit. "

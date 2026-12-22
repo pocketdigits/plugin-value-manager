@@ -88,6 +88,12 @@ Die Standardordner und alles, was FL Studio schon gescannt hat, werden automatis
 
 Dieselbe Anleitung findest du im Plugin unter *Einstellungen → Wo finde ich meine Pfade?* Steht ein Plugin ohne Preis in der Liste, liegt das nicht am Pfad, sondern an der Preisdatenbank.
 
+Den Programmordner von FL Studio oder ganz `C:\Program Files` musst du nicht hinzufügen.
+
+### FL Studios eigene Plugins
+
+Fruity- und andere in FL Studio enthaltene Plugins werden automatisch erkannt und sind standardmäßig ausgeblendet. Einschalten kannst du sie unter *Einstellungen → FL Studios eigene Plugins anzeigen*. Sie haben keinen eigenen Preis und zählen weder zum Sammlungswert noch zur Datenbank-Zuordnung.
+
 ### Updates
 
 Ab Version 1.1.0 fragt das Plugin beim Öffnen höchstens einmal am Tag bei GitHub nach der neuesten Versionsnummer und zeigt bei einem Update einen Hinweis mit Download-Link. Es sendet keine Daten über dich oder deine Plugins und installiert nichts selbst. Abschalten kannst du das unter *Einstellungen → Updates*. Die Versionen 1.0.0 und 1.0.1 haben diese Funktion noch nicht.

@@ -10,6 +10,7 @@ struct Settings
 {
     juce::StringArray customFolders;
     bool useFlDatabase = true;
+    bool showFlPlugins = false;        ///< in FL Studio enthaltene Plugins anzeigen
     juce::String flDatabaseFolder;     ///< leer = automatisch erkennen
     double usdToEur = 0.90;
     double gbpToEur = 1.17;

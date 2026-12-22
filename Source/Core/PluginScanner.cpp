@@ -2,6 +2,7 @@
 #include "TextUtils.h"
 #include "WinFileInfo.h"
 
+#include <algorithm>
 #include <map>
 #include <set>
 
@@ -14,9 +15,11 @@ namespace
     /** Liest die Namen der exportierten Funktionen einer PE-Datei (DLL), ohne sie zu laden. */
     bool readPeExports (const juce::File& f, juce::StringArray& names, bool& is64)
     {
-        juce::FileInputStream in (f);
-        if (! in.openedOk())
+        juce::FileInputStream file (f);
+        if (! file.openedOk())
             return false;
+
+        juce::BufferedInputStream in (file, 16384);   // viele kleine Lesezugriffe
 
         auto u16 = [&in] (juce::int64 pos) -> juce::uint32
         {
@@ -158,6 +161,11 @@ namespace
     }
 
     juce::String toJuce (const std::wstring& s) { return juce::String (s.c_str()); }
+
+    bool isFlInstallFolder (const juce::File& f)
+    {
+        return f.getChildFile ("Plugins\\Fruity").isDirectory();
+    }
 }
 
 //==============================================================================
@@ -172,6 +180,7 @@ juce::Array<juce::File> PluginScanner::getDefaultFolders()
     candidates.add (programFilesX86.getChildFile ("Common Files\\VST3"));
     candidates.add (programFiles.getChildFile ("Common Files\\CLAP"));
     candidates.add (programFiles.getChildFile ("VstPlugins"));
+    candidates.add (programFiles.getChildFile ("VST Plugins"));
     candidates.add (programFiles.getChildFile ("Steinberg\\VstPlugins"));
     candidates.add (programFiles.getChildFile ("Common Files\\VST2"));
     candidates.add (programFilesX86.getChildFile ("VstPlugins"));
@@ -375,10 +384,101 @@ void PluginScanner::readBinaryFile (const juce::File& file, Format format, std::
     out.push_back (b);
 }
 
-void PluginScanner::scanFolder (const juce::File& folder, int depth, std::vector<InstalledBinary>& out, const StopCheck& shouldStop)
+bool PluginScanner::isHelperFile (const InstalledBinary& b)
 {
-    if (depth > 8 || shouldStop())
+    if (b.format != Format::VST2 || b.path.isEmpty())
+        return false;
+
+    const auto path = b.path.toLowerCase();
+    if (path.contains ("\\image-line\\fl studio ") || path.contains ("\\plugins\\fruity\\"))
+        return true;    // Programmordner von FL Studio, eigene Plugins kommen aus findFlNativePlugins()
+
+    // DLLs ohne Herstellerangabe im VST3-Ordner sind Bibliotheken der VST3-Plugins (z. B. iZotope\iZTrash.dll)
+    if (path.contains ("\\common files\\vst3\\") && b.vendor.isEmpty())
+        return true;
+
+    auto name = juce::File (b.path).getFileNameWithoutExtension().toLowerCase();
+    for (auto suffix : { "_x64", "_x86", "_64", "_32" })
+        if (name.endsWith (suffix))
+        {
+            name = name.dropLastCharacters ((int) juce::String (suffix).length());
+            break;
+        }
+
+    return name == "engine" || name.endsWith ("_engine");
+}
+
+bool PluginScanner::belongsToFlStudio (const InstalledBinary& b)
+{
+    return b.format == Format::Native || b.name.startsWithIgnoreCase ("FL Studio VSTi");
+}
+
+void PluginScanner::findFlNativePlugins (const juce::Array<juce::File>& folders, std::vector<InstalledBinary>& out)
+{
+    juce::Array<juce::File> installs;
+    auto addIfFl = [&installs] (const juce::File& f)
+    {
+        if (isFlInstallFolder (f))
+            installs.addIfNotAlreadyThere (f);
+    };
+
+    // laufendes FL Studio, Standardinstallation und eigene Ordner (auch wenn sie tiefer im FL-Ordner liegen)
+    addIfFl (juce::File::getSpecialLocation (juce::File::hostApplicationPath).getParentDirectory());
+
+    for (auto type : { juce::File::globalApplicationsDirectory, juce::File::globalApplicationsDirectoryX86 })
+        for (auto& f : juce::File::getSpecialLocation (type).getChildFile ("Image-Line").findChildFiles (juce::File::findDirectories, false))
+            addIfFl (f);
+
+    for (auto& folder : folders)
+    {
+        auto f = folder;
+        for (int i = 0; i < 5; ++i, f = f.getParentDirectory())
+            addIfFl (f);
+        for (auto& child : folder.findChildFiles (juce::File::findDirectories, false))
+            addIfFl (child);
+    }
+
+    for (auto& install : installs)
+        for (auto kind : { Kind::Effect, Kind::Instrument })
+        {
+            auto dir = install.getChildFile ("Plugins\\Fruity").getChildFile (kind == Kind::Effect ? "Effects" : "Generators");
+
+            for (auto& plugin : dir.findChildFiles (juce::File::findDirectories, false))
+            {
+                InstalledBinary b;
+                b.name = plugin.getFileName();
+                if (b.name.equalsIgnoreCase ("Fruity Wrapper"))
+                    continue;   // Huelle fuer Fremd-Plugins
+
+                auto dll = plugin.getChildFile (b.name + "_x64.dll");
+                b.is64Bit = dll.existsAsFile();
+                if (! b.is64Bit)
+                    dll = plugin.getChildFile (b.name + ".dll");
+                if (! dll.existsAsFile())
+                    continue;
+
+                b.vendor = "Image-Line";
+                b.path = dll.getFullPathName();
+                b.format = Format::Native;
+                b.kind = kind;
+                b.source = install.getFileName();
+                out.push_back (b);
+            }
+        }
+}
+
+void PluginScanner::scanFolder (const juce::File& folder, int depth, std::vector<InstalledBinary>& out, std::set<juce::String>& visited,
+                                const StopCheck& shouldStop, const Progress& progress)
+{
+    if (depth > 8 || shouldStop() || isFlInstallFolder (folder))
         return;
+
+    // ueberlappende Ordner (z. B. "C:\Program Files" als eigener Ordner) nur einmal durchsuchen
+    if (! visited.insert (folder.getFullPathName().toLowerCase()).second)
+        return;
+
+    if (depth <= 1)
+        progress (trf ("Durchsuche %1 …", { folder.getFullPathName() }));
 
     for (auto& child : folder.findChildFiles (juce::File::findFilesAndDirectories | juce::File::ignoreHiddenFiles, false))
     {
@@ -390,7 +490,7 @@ void PluginScanner::scanFolder (const juce::File& folder, int depth, std::vector
         if (child.isDirectory())
         {
             if (ext == ".vst3") readVst3Bundle (child, out);
-            else                scanFolder (child, depth + 1, out, shouldStop);
+            else                scanFolder (child, depth + 1, out, visited, shouldStop, progress);
         }
         else if (ext == ".vst3") readBinaryFile (child, Format::VST3, out);
         else if (ext == ".clap") readBinaryFile (child, Format::CLAP, out);
@@ -403,11 +503,11 @@ std::vector<InstalledBinary> PluginScanner::scan (const ScanOptions& options, co
 {
     // 1. Dateisystem
     std::vector<InstalledBinary> fileSystem;
+    std::set<juce::String> visited;
     for (auto& folder : options.folders)
     {
         if (shouldStop()) break;
-        progress (trf ("Durchsuche %1 …", { folder.getFullPathName() }));
-        scanFolder (folder, 0, fileSystem, shouldStop);
+        scanFolder (folder, 0, fileSystem, visited, shouldStop, progress);
     }
 
     // Doppelte Treffer (ueberlappende Ordner) entfernen
@@ -468,6 +568,12 @@ std::vector<InstalledBinary> PluginScanner::scan (const ScanOptions& options, co
 
     for (auto& b : fileSystem)
         result.push_back (b);
+
+    result.erase (std::remove_if (result.begin(), result.end(), isHelperFile), result.end());
+
+    // 3. FL-eigene Plugins. Ob sie angezeigt werden, entscheidet die Einstellung erst bei der Auswertung.
+    if (! shouldStop())
+        findFlNativePlugins (options.folders, result);
 
     progress (tr ("Scan abgeschlossen"));
     return result;

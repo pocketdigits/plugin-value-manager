@@ -57,6 +57,9 @@ void OverviewPage::refresh()
     if (s.unconfirmed > 0)
         rows.push_back ({ T ("Besitz unbestätigt"), juce::String (s.unconfirmed) + " (" + formatMoney (s.unconfirmedValue) + ")" });
 
+    if (s.flNative > 0)
+        rows.push_back ({ T ("In FL Studio enthalten"), juce::String (s.flNative) });
+
     if (s.hidden > 0)
         rows.push_back ({ T ("Ausgeblendet"), juce::String (s.hidden) });
 
