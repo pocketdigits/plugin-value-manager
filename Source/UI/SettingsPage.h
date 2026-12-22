@@ -13,6 +13,7 @@ public:
     SettingsPage (CollectionModel& model, Overlay& overlay);
 
     void refresh();
+    void showPathHelp();   ///< Kurzanleitung zu den Plugin-Pfaden
     void paint (juce::Graphics&) override;
 
     /** Wird nach einer Sprachaenderung aufgerufen (der Editor baut dann die Oberflaeche neu auf). */
@@ -29,6 +30,7 @@ private:
     void importReceipts();
     void exportCollection();
     void applyRates();
+    void refreshUpdateInfo();
 
     CollectionModel& model;
     Overlay& overlay;
@@ -38,7 +40,7 @@ private:
     std::vector<FolderRow> folderRows;
 
     juce::ListBox folderList;
-    juce::TextButton addFolderButton, removeFolderButton;
+    juce::TextButton addFolderButton, removeFolderButton, pathHelpButton;
     juce::ToggleButton useFlToggle;
     juce::Label flPathLabel;
     juce::TextButton flFolderButton;
@@ -52,7 +54,11 @@ private:
     juce::TextButton importButton, exportButton, openUserDbButton, reloadDbButton, openDataFolderButton;
     juce::Label dbInfoLabel;
 
-    juce::Rectangle<int> foldersCard, sourcesCard, dataCard;
+    juce::ToggleButton updateToggle;
+    juce::TextButton updateButton;
+    juce::Label updateInfoLabel;
+
+    juce::Rectangle<int> foldersCard, updatesCard, sourcesCard, dataCard;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SettingsPage)
 };

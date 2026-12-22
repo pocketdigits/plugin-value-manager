@@ -15,6 +15,11 @@ struct Settings
     double gbpToEur = 1.17;
     juce::String language { "auto" };  ///< "auto" (Systemsprache), "de" oder "en"
 
+    bool checkForUpdates = true;
+    juce::int64 lastUpdateCheck = 0;   ///< Millisekunden seit 1970, letzte erfolgreiche Pruefung
+    juce::String latestVersion;        ///< neueste bekannte Version auf GitHub
+    juce::String dismissedVersion;     ///< Hinweis fuer diese Version ausgeblendet
+
     double rateFor (const juce::String& currency) const
     {
         if (currency == "USD") return usdToEur;

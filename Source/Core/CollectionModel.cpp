@@ -307,6 +307,7 @@ void CollectionModel::resolve (CollectionItem& item) const
     const double rate = p != nullptr ? s.rateFor (p->currency) : 1.0;
 
     item.freeware = p != nullptr && p->isFree;
+    item.confirmOwnership = p != nullptr && p->confirmOwnership;
     item.releaseYear = p != nullptr ? p->releaseYear : 0;
 
     if (item.user.currentPriceOverride >= 0)               item.currentPrice = item.user.currentPriceOverride;
@@ -455,6 +456,24 @@ void CollectionModel::updateRecord (const juce::String& key, const UserRecord& r
         resolve (items[(size_t) i]);
 
     summary = ValueEngine::compute (items);
+    sendChangeMessage();
+}
+
+void CollectionModel::setOwnershipForUnset (const juce::StringArray& keys, Ownership ownership)
+{
+    for (auto& key : keys)
+    {
+        const auto* item = findItem (key);
+        if (item == nullptr || item->effectiveOwnership() != Ownership::Unknown)
+            continue;
+
+        auto r = item->user;
+        r.ownership = ownership;
+        ledger.setRecord (key, r);
+    }
+
+    ledger.save();
+    rebuild();
     sendChangeMessage();
 }
 

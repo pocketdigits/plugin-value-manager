@@ -18,6 +18,32 @@ SettingsPage::SettingsPage (CollectionModel& m, Overlay& o) : model (m), overlay
     removeFolderButton.onClick = [this] { removeSelectedFolder(); };
     addAndMakeVisible (removeFolderButton);
 
+    pathHelpButton.setButtonText (T ("Wo finde ich meine Pfade?"));
+    pathHelpButton.onClick = [this] { showPathHelp(); };
+    addAndMakeVisible (pathHelpButton);
+
+    updateToggle.setButtonText (T ("Einmal täglich nach Updates suchen"));
+    updateToggle.setTooltip (T ("Fragt bei GitHub nur nach der neuesten Versionsnummer. Es werden keine Daten über dich oder deine Plugins gesendet."));
+    updateToggle.onClick = [this]
+    {
+        model.getSettings().checkForUpdates = updateToggle.getToggleState();
+        model.saveSettings();
+        model.getUpdates().sendChangeMessage();
+        model.getUpdates().checkIfDue();
+    };
+    addAndMakeVisible (updateToggle);
+
+    updateButton.onClick = [this]
+    {
+        auto& updates = model.getUpdates();
+        if (updates.isUpdateAvailable()) UpdateChecker::downloadPage().launchInDefaultBrowser();
+        else                             updates.checkNow();
+    };
+    addAndMakeVisible (updateButton);
+
+    updateInfoLabel.setFont (font (13.0f));
+    addAndMakeVisible (updateInfoLabel);
+
     useFlToggle.setButtonText (T ("FL-Studio-Plugin-Datenbank einbeziehen (enthält auch FLs eigene Suchpfade)"));
     useFlToggle.onClick = [this]
     {
@@ -131,6 +157,8 @@ void SettingsPage::refresh()
     if (! gbpEditor.hasKeyboardFocus (true))
         gbpEditor.setText (text::formatEditable (s.gbpToEur, 3), false);
 
+    refreshUpdateInfo();
+
     const auto& db = model.getDatabase();
     dbInfoLabel.setText (T ("Preisdatenbank: ") + juce::String ((int) db.getProducts().size()) + T (" Produkte")
                              + (db.getUpdatedLabel().isNotEmpty() ? T (" · Stand ") + db.getUpdatedLabel() : juce::String())
@@ -138,6 +166,39 @@ void SettingsPage::refresh()
                                   "Eigene Werte in der eigenen Preisdatenbank oder direkt in der Liste haben Vorrang.\n"
                                   "Gespeichert in: ") + model.getDataFolder().getFullPathName(),
                          juce::dontSendNotification);
+}
+
+void SettingsPage::refreshUpdateInfo()
+{
+    auto& updates = model.getUpdates();
+    const auto state = updates.getState();
+    const auto available = updates.isUpdateAvailable();
+
+    auto info = trf ("Installiert: Version %1", { UpdateChecker::currentVersion() });
+    if (state == UpdateChecker::State::checking)       info << T ("  ·  Suche läuft …");
+    else if (available)                                info << trf ("  ·  Version %1 ist verfügbar", { updates.getLatestVersion() });
+    else if (state == UpdateChecker::State::failed)    info << T ("  ·  Prüfung fehlgeschlagen (keine Verbindung?)");
+    else if (updates.getLatestVersion().isNotEmpty())  info << T ("  ·  aktuell");
+
+    updateInfoLabel.setText (info, juce::dontSendNotification);
+    updateInfoLabel.setColour (juce::Label::textColourId, available ? colours::green : colours::textDim);
+    updateToggle.setToggleState (model.getSettings().checkForUpdates, juce::dontSendNotification);
+    updateButton.setButtonText (available ? T ("Zum Download …") : T ("Jetzt prüfen"));
+    updateButton.setEnabled (state != UpdateChecker::State::checking);
+}
+
+void SettingsPage::showPathHelp()
+{
+    overlay.showMessage (T ("Plugin-Pfade finden und hinzufügen"),
+        T ("Meistens musst du nichts tun: Die Standardordner und alles, was FL Studio schon gescannt hat, werden automatisch erfasst.\n\n"
+           "Fehlt trotzdem ein Plugin?\n\n"
+           "1.  Öffne in FL Studio: Options → Manage plugins.\n"
+           "2.  Unter „Plugin search paths“ stehen die Ordner, die FL Studio durchsucht.\n"
+           "3.  Klicke dort auf „Find installed plugins“ und warte, bis der Scan fertig ist.\n"
+           "4.  Klicke hier im Plugin oben rechts auf „Neu scannen“.\n\n"
+           "Immer noch nicht da? Dann klicke auf „Ordner hinzufügen“ und wähle den Ordner, in dem die .dll-, .vst3- oder .clap-Datei liegt. Danach „Neu scannen“.\n\n"
+           "Steht ein Plugin in der Liste, hat aber keinen Preis, liegt das nicht am Pfad: Dann fehlt es in der Preisdatenbank. "
+           "Trage den Preis per Doppelklick in der Spalte „Neupreis“ ein."));
 }
 
 void SettingsPage::applyRates()
@@ -313,6 +374,7 @@ void SettingsPage::paint (juce::Graphics& g)
 
     drawSection (foldersCard, T ("Plugin-Ordner"),
                  T ("Diese Ordner werden beim Scan durchsucht (VST2, VST3, CLAP). Plugins werden dabei nicht geladen."));
+    drawSection (updatesCard, T ("Updates"), {});
     drawSection (sourcesCard, T ("Sprache, Quellen & Währung"),
                  T ("Datenbankpreise in USD/GBP werden mit diesen Kursen in Euro umgerechnet."));
     drawSection (dataCard, T ("Kaufbelege & Daten"),
@@ -328,12 +390,22 @@ void SettingsPage::resized()
     r.removeFromRight (gap);
 
     // Ordner (links)
+    updatesCard = r.removeFromBottom (112);
+    r.removeFromBottom (gap);
+    auto u = updatesCard.reduced (18, 0).withTrimmedTop (42).withTrimmedBottom (12);
+    updateButton.setBounds (u.removeFromRight (140).withSizeKeepingCentre (140, 36));
+    u.removeFromRight (10);
+    updateInfoLabel.setBounds (u.removeFromTop (26));
+    updateToggle.setBounds (u);
+
     foldersCard = r;
     auto f = foldersCard.reduced (18, 0).withTrimmedTop (64).withTrimmedBottom (16);
     auto buttons = f.removeFromBottom (36);
-    addFolderButton.setBounds (buttons.removeFromLeft (190));
+    addFolderButton.setBounds (buttons.removeFromLeft (180));
     buttons.removeFromLeft (10);
-    removeFolderButton.setBounds (buttons.removeFromLeft (120));
+    removeFolderButton.setBounds (buttons.removeFromLeft (100));
+    buttons.removeFromLeft (10);
+    pathHelpButton.setBounds (buttons.removeFromLeft (juce::jmin (220, buttons.getWidth())));
     f.removeFromBottom (12);
     folderList.setBounds (f);
 

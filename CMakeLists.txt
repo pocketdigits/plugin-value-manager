@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(PluginValueManager VERSION 1.0.1 LANGUAGES C CXX)
+project(PluginValueManager VERSION 1.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -38,12 +38,14 @@ target_sources(PluginValueManager PRIVATE
     Source/Core/WinFileInfo.cpp
     Source/Core/ValueEngine.cpp
     Source/Core/CollectionModel.cpp
+    Source/Core/UpdateChecker.cpp
     Source/UI/Widgets.cpp
     Source/UI/OverviewPage.cpp
     Source/UI/PluginsPage.cpp
     Source/UI/SettingsPage.cpp)
 
 target_compile_definitions(PluginValueManager PUBLIC
+    PVM_VERSION="${PROJECT_VERSION}"
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0

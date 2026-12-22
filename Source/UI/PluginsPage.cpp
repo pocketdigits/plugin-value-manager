@@ -115,6 +115,7 @@ PluginsPage::PluginsPage (CollectionModel& m, Overlay& o) : model (m), overlay (
     filterBox.addItem (T ("Ohne Kaufpreis"), filterNoPurchase);
     filterBox.addItem (T ("Gekauft / Bundle"), filterPurchased);
     filterBox.addItem (T ("Gratis / Freeware"), filterFree);
+    filterBox.addItem (T ("Besitz unbestätigt"), filterUnconfirmed);
     filterBox.addSeparator();
     filterBox.addItem (T ("Ausgeblendete"), filterHidden);
     filterBox.setSelectedId (filterAll, juce::dontSendNotification);
@@ -235,6 +236,7 @@ void PluginsPage::rebuildRows()
             case filterEffects:     keep = it.kind == Kind::Effect; break;
             case filterUnmatched:   keep = it.productIndex < 0; break;
             case filterNoPurchase:  keep = it.user.purchasePrice < 0 && own != Ownership::Free; break;
+            case filterUnconfirmed: keep = it.awaitingConfirmation(); break;
             case filterFree:        keep = own == Ownership::Free; break;
             case filterPurchased:   keep = own == Ownership::Purchased || own == Ownership::Bundle; break;
             default: break;
@@ -251,7 +253,7 @@ void PluginsPage::rebuildRows()
             continue;
 
         rows.push_back (i);
-        if (it.currentPrice > 0) sum += it.currentPrice;
+        if (it.currentPrice > 0 && ! it.awaitingConfirmation()) sum += it.currentPrice;
     }
 
     std::stable_sort (rows.begin(), rows.end(), [this, &items] (int ia, int ib)
@@ -339,7 +341,7 @@ void PluginsPage::paintCell (juce::Graphics& g, int row, int columnId, int width
             return;
         }
 
-        g.setColour (value >= 0 ? textColour : colours::textDim);
+        g.setColour (value >= 0 && ! item->awaitingConfirmation() ? textColour : colours::textDim);
         g.drawText ((approx && value >= 0 ? T ("≈ ") : juce::String()) + text::formatMoney (value), area, juce::Justification::centredRight);
     };
 
@@ -464,6 +466,10 @@ juce::String PluginsPage::getCellTooltip (int row, int columnId)
         tip << "\n" << item->binaries.size() << T (" Installation(en), Doppelklick zeigt Details");
         return tip;
     }
+
+    if ((columnId == colCurrent || columnId == colList) && item->awaitingConfirmation())
+        return T ("Zählt noch nicht zum Sammlungswert: Der Installer dieses Herstellers bringt alle Plugins mit. "
+                  "Setze den Status auf Gekauft oder Bundle, wenn du es besitzt.");
 
     if ((columnId == colCurrent || columnId == colList) && item->lowConfidencePrice)
         return T ("Richtwert mit geringer Sicherheit – per Doppelklick eigenen Preis festlegen");
@@ -594,6 +600,17 @@ void PluginsPage::showRowMenu (int row)
     assign.addSeparator();
     assign.addItem (20, T ("In Datenbank suchen …"));
 
+    // Sammelaktion fuer alle gerade gefilterten Zeilen, z. B. ein ganzes Hersteller-Bundle
+    juce::StringArray unsetKeys;
+    for (int i = 0; i < getNumRows(); ++i)
+        if (const auto* other = itemForRow (i))
+            if (other->effectiveOwnership() == Ownership::Unknown)
+                unsetKeys.add (other->key);
+
+    juce::PopupMenu bulk;
+    for (auto o : { Ownership::Purchased, Ownership::Bundle, Ownership::Free, Ownership::Trial })
+        bulk.addItem (100 + (int) o, ownershipName (o));
+
     juce::PopupMenu menu;
     menu.addSectionHeader (item->name);
     menu.addSubMenu (T ("Produkt zuordnen"), assign);
@@ -605,6 +622,7 @@ void PluginsPage::showRowMenu (int row)
     menu.addItem (6, T ("Kategorie ändern …"));
     menu.addItem (7, T ("Notiz bearbeiten …"));
     menu.addSeparator();
+    menu.addSubMenu (trf ("Angezeigte ohne Status (%1) markieren als", { juce::String (unsetKeys.size()) }), bulk, ! unsetKeys.isEmpty());
     menu.addItem (8, item->user.hidden ? T ("Wieder einblenden") : T ("Ausblenden (nicht mitrechnen)"));
     menu.addItem (9, T ("Installationen anzeigen …"));
     menu.addItem (10, T ("Im Explorer zeigen"), ! item->binaries.isEmpty() && item->binaries.getFirst().path.isNotEmpty());
@@ -612,7 +630,7 @@ void PluginsPage::showRowMenu (int row)
     juce::Component::SafePointer<PluginsPage> safe (this);
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&table).withMousePosition(),
-                        [safe, key, candidates] (int result)
+                        [safe, key, candidates, unsetKeys] (int result)
     {
         if (safe == nullptr || result == 0)
             return;
@@ -629,6 +647,12 @@ void PluginsPage::showRowMenu (int row)
             const auto idx = (size_t) (result - 1000);
             if (idx < candidates.size())
                 self.model.assignProduct (key, prods[(size_t) candidates[idx].index].id);
+            return;
+        }
+
+        if (result >= 100)
+        {
+            self.model.setOwnershipForUnset (unsetKeys, (Ownership) (result - 100));
             return;
         }
 

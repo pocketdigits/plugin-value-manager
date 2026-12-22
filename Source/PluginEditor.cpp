@@ -30,8 +30,17 @@ PluginValueManagerEditor::PluginValueManagerEditor (PluginValueManagerProcessor&
     addAndMakeVisible (statusLabel);
     addChildComponent (progressBar);
 
+    bannerLabel.setFont (font (14.0f, true));
+    bannerDownload.setColour (juce::TextButton::buttonColourId, colours::accent);
+    bannerDownload.onClick = [] { pvm::UpdateChecker::downloadPage().launchInDefaultBrowser(); };
+    bannerLater.onClick = [this] { model.getUpdates().dismissBanner(); };
+    addChildComponent (bannerLabel);
+    addChildComponent (bannerDownload);
+    addChildComponent (bannerLater);
+
     buildPages();
     model.addChangeListener (this);
+    model.getUpdates().addChangeListener (this);
 
     setResizable (true, true);
     setResizeLimits (980, 640, 2600, 1700);
@@ -48,11 +57,17 @@ PluginValueManagerEditor::PluginValueManagerEditor (PluginValueManagerProcessor&
     if (snapEnv.isNotEmpty() && juce::JUCEApplicationBase::isStandaloneApp())
         snapshotDir = juce::File (snapEnv);
 
+    if (snapshotDir == juce::File())
+        model.getUpdates().checkIfDue();
+    else if (juce::SystemStats::getEnvironmentVariable ("PVM_TEST_VERSION", {}).isNotEmpty())
+        model.getUpdates().checkNow();
+
     startTimerHz (4);
 }
 
 PluginValueManagerEditor::~PluginValueManagerEditor()
 {
+    model.getUpdates().removeChangeListener (this);
     model.removeChangeListener (this);
     settingsPage.reset();
     pluginsPage.reset();
@@ -111,6 +126,30 @@ void PluginValueManagerEditor::applyTexts()
     navSettings.setButtonText (T ("Einstellungen"));
     scanButton.setTooltip (T ("Durchsucht Plugin-Ordner und FL-Studio-Datenbank. Plugins werden dabei nicht geladen."));
     updateStatus();
+    updateBanner();
+}
+
+void PluginValueManagerEditor::updateBanner()
+{
+    auto& updates = model.getUpdates();
+    const bool show = updates.shouldShowBanner();
+
+    bannerLabel.setText (pvm::trf ("Version %1 ist verfügbar (du hast %2).",
+                              { updates.getLatestVersion(), pvm::UpdateChecker::currentVersion() }),
+                         juce::dontSendNotification);
+    bannerDownload.setButtonText (T ("Zum Download …"));
+    bannerLater.setButtonText (T ("Ausblenden"));
+
+    bannerLabel.setVisible (show);
+    bannerDownload.setVisible (show);
+    bannerLater.setVisible (show);
+
+    if (show != bannerVisible)
+    {
+        bannerVisible = show;
+        resized();
+        repaint();
+    }
 }
 
 void PluginValueManagerEditor::writeSnapshots()
@@ -160,6 +199,7 @@ void PluginValueManagerEditor::writeSnapshots()
         showPage (1);                      save ("04_plugins_category");
     }
     showPage (2);                          save ("05_settings");
+    settingsPage->showPathHelp();          save ("06_path_help");
 
     juce::JUCEApplicationBase::quit();
 }
@@ -191,8 +231,15 @@ void PluginValueManagerEditor::refreshAll()
     repaint (headerArea);
 }
 
-void PluginValueManagerEditor::changeListenerCallback (juce::ChangeBroadcaster*)
+void PluginValueManagerEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
+    if (source == &model.getUpdates())
+    {
+        updateBanner();
+        settingsPage->refresh();
+        return;
+    }
+
     refreshAll();
 }
 
@@ -211,7 +258,8 @@ void PluginValueManagerEditor::updateStatus()
 
 void PluginValueManagerEditor::timerCallback()
 {
-    if (snapshotDir != juce::File() && ! snapshotsDone && model.hasScanData() && ! model.isScanning())
+    if (snapshotDir != juce::File() && ! snapshotsDone && model.hasScanData() && ! model.isScanning()
+        && model.getUpdates().getState() != pvm::UpdateChecker::State::checking)
     {
         writeSnapshots();
         return;
@@ -274,6 +322,14 @@ void PluginValueManagerEditor::paint (juce::Graphics& g)
                     juce::Justification::topRight);
     }
 
+    if (bannerVisible)
+    {
+        g.setColour (colours::accent.withAlpha (0.18f));
+        g.fillRoundedRectangle (bannerArea.toFloat(), 10.0f);
+        g.setColour (colours::accent.withAlpha (0.6f));
+        g.drawRoundedRectangle (bannerArea.toFloat().reduced (0.5f), 10.0f, 1.0f);
+    }
+
     // Fusszeile
     g.setColour (colours::border);
     g.fillRect (footerArea.getX(), footerArea.getY(), footerArea.getWidth(), 1);
@@ -302,6 +358,18 @@ void PluginValueManagerEditor::resized()
     auto footer = footerArea.reduced (24, 0);
     progressBar.setBounds (footer.removeFromRight (180).withSizeKeepingCentre (180, 8));
     statusLabel.setBounds (footer);
+
+    bannerArea = {};
+    if (bannerVisible)
+    {
+        bannerArea = r.removeFromTop (46).reduced (24, 0);
+        auto b = bannerArea.reduced (12, 7);
+        bannerLater.setBounds (b.removeFromRight (120));
+        b.removeFromRight (8);
+        bannerDownload.setBounds (b.removeFromRight (150));
+        b.removeFromRight (8);
+        bannerLabel.setBounds (b);
+    }
 
     auto content = r.reduced (24, 10);
     if (overviewPage != nullptr)

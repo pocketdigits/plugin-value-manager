@@ -145,6 +145,7 @@ struct Product
     double originalPrice = -1.0;  ///< regulaerer Listenpreis zum Release
     int releaseYear = 0;
     bool isFree = false;
+    bool confirmOwnership = false; ///< Installer bringt alle Plugins mit: Preis zaehlt erst nach Bestaetigung
 };
 
 //==============================================================================
@@ -215,6 +216,7 @@ struct CollectionItem
     double listPrice = -1.0;
     bool freeware = false;
     bool lowConfidencePrice = false;
+    bool confirmOwnership = false;
 
     UserRecord user;
 
@@ -223,6 +225,13 @@ struct CollectionItem
         if (user.ownership == Ownership::Unknown && freeware)
             return Ownership::Free;
         return user.ownership;
+    }
+
+    /** Installiert, aber noch nicht als eigene Lizenz bestaetigt: zaehlt nicht zum Sammlungswert. */
+    bool awaitingConfirmation() const
+    {
+        const auto o = effectiveOwnership();
+        return confirmOwnership && (o == Ownership::Unknown || o == Ownership::Trial);
     }
 
     juce::String formatsString() const

@@ -50,6 +50,8 @@ bool PriceDatabase::loadFromJson (const juce::String& json, bool replaceExisting
         p.releaseYear   = (int) v.getProperty ("year", 0);
         p.isFree        = (bool) v.getProperty ("free", false);
 
+        p.confirmOwnership = (bool) v.getProperty ("confirmOwnership", false);
+
         if (auto* aliases = v.getProperty ("aliases", {}).getArray())
             for (auto& a : *aliases)
                 p.aliases.add (a.toString());
@@ -114,6 +116,20 @@ void PriceDatabase::rebuildKeys (size_t i)
     vendorKeys[i] = v;
 }
 
+/** Wie text::similarity, aber "MLimiter"/"MLimiterX" oder "Limiter G2"/"Limiter G3" sind verschiedene
+    Produkte: solche Paare bleiben Vorschlaege und werden nie automatisch zugeordnet. */
+static float productSimilarity (const juce::String& a, const juce::String& b)
+{
+    const auto s = text::similarity (a, b);
+    if (a == b || s < PriceDatabase::acceptThreshold)
+        return s;
+
+    const char* digits = "0123456789";
+    const bool differentProduct = a.startsWith (b) || b.startsWith (a)
+                               || a.retainCharacters (digits) != b.retainCharacters (digits);
+    return differentProduct ? PriceDatabase::acceptThreshold - 0.05f : s;
+}
+
 float PriceDatabase::scoreFor (size_t i, const juce::String& qName, const juce::String& qStripped, const juce::String& qVendor) const
 {
     float s = 0.0f;
@@ -126,7 +142,7 @@ float PriceDatabase::scoreFor (size_t i, const juce::String& qName, const juce::
             break;
         }
 
-        s = juce::jmax (s, text::similarity (k, qName), text::similarity (k, qStripped));
+        s = juce::jmax (s, productSimilarity (k, qName), productSimilarity (k, qStripped));
     }
 
     const auto& v = vendorKeys[i];

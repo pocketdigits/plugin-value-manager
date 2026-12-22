@@ -28,7 +28,7 @@ public:
 
 private:
     enum Columns { colName = 1, colVendor, colCategory, colKind, colFormats, colCurrent, colList, colPaid, colStatus };
-    enum Filters { filterAll = 1, filterInstruments, filterEffects, filterUnmatched, filterNoPurchase, filterFree, filterPurchased, filterHidden };
+    enum Filters { filterAll = 1, filterInstruments, filterEffects, filterUnmatched, filterNoPurchase, filterFree, filterPurchased, filterHidden, filterUnconfirmed };
 
     int getNumRows() override;
     void paintRowBackground (juce::Graphics&, int row, int width, int height, bool selected) override;

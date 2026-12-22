@@ -29,6 +29,9 @@ private:
     void buildPages();
     void applyTexts();
 
+    /** Hinweisleiste "Neue Version verfuegbar" unter der Kopfzeile. */
+    void updateBanner();
+
     void writeSnapshots();   // nur mit Umgebungsvariable PVM_SNAPSHOT_DIR (Marketing-Screenshots)
 
     juce::File snapshotDir;
@@ -42,6 +45,12 @@ private:
 
     juce::TextButton navOverview, navPlugins, navSettings, scanButton;
     juce::Label statusLabel;
+
+    juce::Label bannerLabel;
+    juce::TextButton bannerDownload, bannerLater;
+    bool bannerVisible = false;
+    juce::Rectangle<int> bannerArea;
+
     double progressValue = -1.0;
     juce::ProgressBar progressBar { progressValue };
 

@@ -33,7 +33,8 @@ void OverviewPage::refresh()
     auto pct = [] (int part, int whole) { return whole > 0 ? (float) part / (float) whole : 0.0f; };
 
     currentCard.setValue (formatMoney (s.totalCurrent),
-                          trf ("%1 von %2 Produkten mit bekanntem Preis", { juce::String (s.withPrice), juce::String (s.products) }));
+                          trf (s.unconfirmed > 0 ? "%1 von %2 Produkten eingerechnet" : "%1 von %2 Produkten mit bekanntem Preis",
+                               { juce::String (s.withPrice), juce::String (s.products) }));
     originalCard.setValue (formatMoney (s.totalOriginal), T ("Reguläre Preise zum Release-Zeitpunkt"));
     spentCard.setValue (formatMoney (s.totalSpent),
                         trf ("%1 Käufe mit erfasstem Kaufpreis", { juce::String (s.withPurchase) }));
@@ -53,10 +54,16 @@ void OverviewPage::refresh()
     rows.push_back ({ T ("Mit Kaufpreis erfasst"), trf ("%1 von %2", { juce::String (s.withPurchase), juce::String (s.products) }),
                       pct (s.withPurchase, s.products), colours::amber });
 
+    if (s.unconfirmed > 0)
+        rows.push_back ({ T ("Besitz unbestätigt"), juce::String (s.unconfirmed) + " (" + formatMoney (s.unconfirmedValue) + ")" });
+
     if (s.hidden > 0)
         rows.push_back ({ T ("Ausgeblendet"), juce::String (s.hidden) });
 
-    collectionCard.setRows (rows, T ("Tipp: In der Plugin-Liste per Rechtsklick Produkte zuordnen, "
+    collectionCard.setRows (rows, s.unconfirmed > 0
+        ? T ("Unbestätigte Plugins sind installiert, zählen aber erst mit, wenn du sie in der Liste als gekauft markierst "
+             "(Filter „Besitz unbestätigt“, dann Rechtsklick).")
+        : T ("Tipp: In der Plugin-Liste per Rechtsklick Produkte zuordnen, "
                                      "Kaufpreise per Doppelklick eintragen oder Kaufbelege als CSV importieren."));
 }
 

@@ -25,6 +25,13 @@ Summary ValueEngine::compute (const std::vector<CollectionItem>& items)
         if (item.kind == Kind::Instrument) ++s.instruments;
         if (item.kind == Kind::Effect)     ++s.effects;
 
+        if (item.awaitingConfirmation())
+        {
+            ++s.unconfirmed;
+            s.unconfirmedValue += juce::jmax (0.0, item.currentPrice);
+            continue;
+        }
+
         const auto current = item.currentPrice;
         const auto list = item.listPrice;
         const auto ownership = item.effectiveOwnership();

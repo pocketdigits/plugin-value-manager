@@ -4,6 +4,7 @@
 #include "PluginScanner.h"
 #include "PriceDatabase.h"
 #include "UserLedger.h"
+#include "UpdateChecker.h"
 #include "ValueEngine.h"
 #include <atomic>
 
@@ -38,6 +39,8 @@ public:
 
     //== Bearbeitung ===============================================================
     void updateRecord (const juce::String& key, const UserRecord& record);
+    /** Setzt den Status fuer mehrere Produkte. Bereits gesetzte Status bleiben unveraendert. */
+    void setOwnershipForUnset (const juce::StringArray& keys, Ownership ownership);
     /** productId: Produkt-ID, "" = automatische Zuordnung, "-" = bewusst keine Zuordnung */
     void assignProduct (const juce::String& itemKey, const juce::String& productId);
     std::vector<PriceDatabase::Match> candidatesFor (const juce::String& itemKey, int maxResults) const;
@@ -47,6 +50,8 @@ public:
     Settings& getSettings() noexcept { return ledger.settings; }
     void settingsChanged();          ///< speichert, uebernimmt die Sprache und berechnet neu (ohne Scan)
     void refreshTexts();             ///< nach Sprachwechsel: Kategorien und Status neu erzeugen
+    void saveSettings() { ledger.save(); }
+    UpdateChecker& getUpdates() noexcept { return updates; }
     void reloadDatabase();
     juce::File getDataFolder() const;
     juce::File getUserDatabaseFile() const;
@@ -70,6 +75,7 @@ private:
     void setIdleStatus();
 
     UserLedger ledger;
+    UpdateChecker updates { ledger.settings, [this] { ledger.save(); } };
     PriceDatabase database;
 
     std::vector<InstalledBinary> binaries;
